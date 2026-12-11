@@ -1,122 +1,200 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'engine/session_state.dart';
+import 'engine/timer_engine.dart';
+import 'engine/timer_spec.dart';
+
 void main() {
-  runApp(const MyApp());
+  runApp(ZzTimerApp(engine: ChannelTimerEngine()));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class ZzTimerApp extends StatelessWidget {
+  const ZzTimerApp({super.key, required this.engine});
 
-  // This widget is the root of your application.
+  final TimerEngine engine;
+
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'zztimer',
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.teal,
+        brightness: Brightness.dark,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
+    ),
+    home: EngineTestScreen(engine: engine),
+  );
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+/// A preset sequence for driving the engine spike.
+@immutable
+final class Preset {
+  const Preset(this.label, this.timers);
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
+  final String label;
+  final List<TimerSpec> timers;
+}
 
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
+const presets = [
+  Preset('3 × 0:05', [
+    TimerSpec(name: 'One', duration: Duration(seconds: 5)),
+    TimerSpec(name: 'Two', duration: Duration(seconds: 5)),
+    TimerSpec(name: 'Three', duration: Duration(seconds: 5)),
+  ]),
+  Preset('3 × 0:30', [
+    TimerSpec(name: 'One', duration: Duration(seconds: 30)),
+    TimerSpec(name: 'Two', duration: Duration(seconds: 30)),
+    TimerSpec(name: 'Three', duration: Duration(seconds: 30)),
+  ]),
+  Preset('2 × 5:10', [
+    TimerSpec(name: 'Wuji', duration: Duration(minutes: 5, seconds: 10)),
+    TimerSpec(
+      name: 'Immortal post',
+      duration: Duration(minutes: 5, seconds: 10),
+    ),
+  ]),
+];
 
-  final String title;
+/// Bare-bones screen for the engine spike (zztimer/1). Not the v1 UI.
+class EngineTestScreen extends StatefulWidget {
+  const EngineTestScreen({super.key, required this.engine});
+
+  final TimerEngine engine;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<EngineTestScreen> createState() => _EngineTestScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _EngineTestScreenState extends State<EngineTestScreen> {
+  SessionState _state = const Idle();
+  bool _vibrate = true;
+  StreamSubscription<SessionState>? _sub;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  /// Repaint only. Remaining time is always computed from the absolute end
+  /// time in [_state]; this timer never advances anything.
+  Timer? _repaint;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.engine.states.listen(_onState);
+  }
+
+  @override
+  void dispose() {
+    _repaint?.cancel();
+    unawaited(_sub?.cancel());
+    super.dispose();
+  }
+
+  void _onState(SessionState state) {
+    setState(() => _state = state);
+    _repaint?.cancel();
+    _repaint = state is Running
+        ? Timer.periodic(
+            const Duration(milliseconds: 200),
+            (_) => setState(() {}),
+          )
+        : null;
+  }
+
+  Future<void> _start(Preset preset) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.engine.requestNotificationPermission();
+    final result = await widget.engine.start(
+      Sequence(preset.timers),
+      SessionSettings(vibrate: _vibrate),
+    );
+    switch (result) {
+      case Started():
+        break;
+      case ExactAlarmDenied():
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Exact alarms are not allowed.')),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final text = Theme.of(context).textTheme;
+    final now = DateTime.now();
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      appBar: AppBar(title: const Text('zztimer engine spike')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ..._status(_state, now, text),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            children: [
+              switch (_state) {
+                Paused() => FilledButton(
+                  onPressed: widget.engine.resume,
+                  child: const Text('Resume'),
+                ),
+                _ => FilledButton(
+                  onPressed: _state is Running ? widget.engine.pause : null,
+                  child: const Text('Pause'),
+                ),
+              },
+              OutlinedButton(
+                onPressed: _state is ActiveSession ? widget.engine.skip : null,
+                child: const Text('Skip'),
+              ),
+              OutlinedButton(
+                onPressed: _state is ActiveSession ? widget.engine.stop : null,
+                child: const Text('Stop'),
+              ),
+            ],
+          ),
+          const Divider(height: 32),
+          SwitchListTile(
+            title: const Text('Vibrate'),
+            value: _vibrate,
+            onChanged: (v) => setState(() => _vibrate = v),
+          ),
+          for (final preset in presets)
+            ListTile(
+              title: Text(preset.label),
+              trailing: const Icon(Icons.play_arrow),
+              onTap: () => _start(preset),
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+        ],
       ),
     );
   }
+
+  List<Widget> _status(SessionState state, DateTime now, TextTheme text) =>
+      switch (state) {
+        Idle() => [Text('Idle', style: text.headlineMedium)],
+        Running() => [
+          Text(_position(state), style: text.titleLarge),
+          Text(
+            formatRemaining(state.currentRemaining(now)),
+            style: text.displayLarge,
+          ),
+          Text('Session ${formatRemaining(state.sessionRemaining(now))}'),
+        ],
+        Paused() => [
+          Text('${_position(state)} · paused', style: text.titleLarge),
+          Text(
+            formatRemaining(state.currentRemaining),
+            style: text.displayLarge,
+          ),
+          Text('Session ${formatRemaining(state.sessionRemaining)}'),
+        ],
+      };
+
+  static String _position(ActiveSession s) =>
+      '${s.index + 1}/${s.sequence.length} · ${s.current.name}';
+}
+
+/// m:ss, rounding up so 0:00 shows only at the boundary itself.
+String formatRemaining(Duration d) {
+  final total = (d.inMilliseconds + 999) ~/ 1000;
+  return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
 }

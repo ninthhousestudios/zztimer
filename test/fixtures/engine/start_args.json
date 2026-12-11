@@ -1,0 +1,7 @@
+{
+  "sequence": [
+    {"name": "Wuji", "durationMs": 310000, "soundId": null},
+    {"name": "Immortal post", "durationMs": 310000, "soundId": "bowl"}
+  ],
+  "settings": {"vibrate": true, "defaultSoundId": null}
+}

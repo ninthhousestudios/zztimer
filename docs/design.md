@@ -50,22 +50,60 @@ to break the pose to stop the first alarm.
 Must be reliable with the screen off, in Doze, and in silent/Do Not Disturb mode.
 A missed or late chime is the main way this app can fail.
 
-- On start, compute the absolute clock time of every boundary and schedule each
-  with `AlarmManager.setAlarmClock` (exact, exempt from Doze).
-- A foreground service with an ongoing notification (current timer, time left,
-  controls) keeps the session alive.
+- Only the current timer's absolute end time is stored. Every later boundary is
+  derived from it (timer i+1 starts exactly when timer i ends), and **one alarm is
+  armed at a time**: the next boundary, with `AlarmManager.setAlarmClock` (exact,
+  exempt from Doze). It is re-armed after every transition. Arming every boundary
+  up front buys nothing: whatever stops the next arm from happening also stops
+  the chime, and it adds stale alarms to cancel.
+- A boundary chains from the *scheduled* end, not from when the alarm arrived,
+  so delivery latency (a cold process start, well under 1s) never accumulates.
+  A boundary advances at most one timer; an alarm that isn't due yet (stale or
+  duplicate) is a no-op.
+- A foreground service with an ongoing notification (current timer, system
+  countdown chronometer, pause/resume, skip, stop) keeps the session alive.
+- The alarm targets a broadcast receiver, not the service, because AlarmManager
+  holds a wake lock only for `onReceive`. The chime holds its own partial wake
+  lock while playing.
 - The chime plays natively (Kotlin) on the **alarm audio stream**
   (`AudioAttributes.USAGE_ALARM`), so silent/DND don't mute it, and it doesn't
-  rely on the Dart engine being alive when the alarm fires.
-- Pause = cancel the scheduled alarms and store the remaining time. Resume/skip =
-  recompute absolute times and reschedule. The UI shows remaining time computed
-  from the absolute end times, never from counting ticks.
+  rely on the Dart engine being alive when the alarm fires. Vibration uses the
+  alarm usage too. Capped at 5s.
+- Pause = disarm and store the remaining time. Resume = end time from now plus
+  remaining. Skip = next timer in full from now, no chime; skipping the last
+  timer ends the session; skipping while paused stays paused. The UI shows
+  remaining time computed from the absolute end time, never from counting ticks.
+- Commands that don't apply to the current state are no-ops, not errors: the app
+  and the notification can race.
+- Session state is persisted on every change, so an alarm that lands in a fresh
+  process resumes it. On load, a running session whose current end is more than
+  5s in the past is dropped (reboot clears alarms; such a session is dead).
+- **Wall-clock jumps are not handled.** `setAlarmClock` only takes wall-clock
+  time, sessions are minutes long, and a manual clock change mid-practice is
+  rare. A forward jump fires the alarm early and advances one timer.
 - Flutter ↔ native over a platform channel: Dart owns the sequence definition
-  and UI; Kotlin owns scheduling and playback.
+  and UI; Kotlin owns scheduling, playback and session state. The wire format
+  is pinned by `test/fixtures/engine/`, which both test suites read.
 
-To verify in the engine spike: foreground-service type for Android 14+
-(`specialUse` likely), exact-alarm permission (`USE_EXACT_ALARM` vs
-`SCHEDULE_EXACT_ALARM`), `POST_NOTIFICATIONS`, `VIBRATE`.
+### Permissions and service type
+
+Settled in the engine spike (zztimer/1), against the Android docs:
+
+- **`USE_EXACT_ALARM`** (API 33+): granted automatically and can't be revoked;
+  meant for alarm-clock and timer apps. **`SCHEDULE_EXACT_ALARM`** with
+  `maxSdkVersion="32"` covers Android 12/12L, where it's pre-granted but
+  revocable; that is the only case where `start` reports `exactAlarmDenied`.
+  If it's revoked mid-session the session stops rather than run silently.
+- **Foreground-service type `systemExempted`** (with
+  `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`): the docs allow it for "Apps holding
+  `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM` permission." Rejected alternative:
+  `specialUse`, which needs a free-text justification reviewed in Play Console.
+- **`POST_NOTIFICATIONS`** (API 33+): requested before the first start. A
+  denial doesn't block a session; the chime still fires, only the notification
+  controls are hidden.
+- **`VIBRATE`**, and **`WAKE_LOCK`** for the chime's playback wake lock.
+- **minSdk 26** (Android 8): notification channels, `VibrationEffect` and
+  `Notification.Builder(ctx, channel)` without version branches.
 
 ## Sounds
 

@@ -1,4 +1,4 @@
-"""Cut, trim and normalise chime candidates into assets/sounds/*.ogg.
+"""Cut, trim and normalise the chime sounds into assets/sounds/*.ogg.
 
 Originals are CC0 downloads from freesound.org and are not committed (bells.wav is
 ~60 MB). Download them into tool/sounds/originals/ under the names below, then run:
@@ -43,14 +43,11 @@ class Clip:
     fade_out: float
 
 
-# bells.wav is a church bell struck every ~2.2 s (onsets via find_onsets.py). Clips
-# from mid-sequence end before the next strike; the last strike at 204.0 s rings out
-# undisturbed, so the longer single-strike clips come from there.
+# bells.wav is a church bell struck every ~2.2 s (onsets via find_onsets.py), so a
+# clip from mid-sequence must end before the next strike. Rejected candidates (3 s and
+# 5 s cuts of the final strike at 204.0 s, and the last two strikes) are in git history.
 CLIPS = [
     Clip("bells-2s.ogg", "bells.wav", 4.15, 2.0, 0.5),  # one strike; next is at 6.40
-    Clip("bells-3s.ogg", "bells.wav", 203.95, 3.0, 1.0),  # final strike, cut early
-    Clip("bells-5s.ogg", "bells.wav", 203.95, 5.0, 2.0),  # final strike, longer ring
-    Clip("bells-5s-double.ogg", "bells.wav", 201.80, 5.0, 1.5),  # last two strikes
     # Audible tail is over by ~2.3 s; the rest of the 3.67 s file is silence.
     Clip("nit-notify.ogg", "nit-notify.wav", 0.0, 2.4, 0.3),
     Clip("notification7.ogg", "notification7.ogg", 0.0, None, 0.05),

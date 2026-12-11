@@ -71,15 +71,20 @@ final class Running extends ActiveSession {
     required this.currentEndsAt,
   });
 
-  /// Wall-clock end of the current timer. Every later boundary is derived
-  /// from it: timer i+1 starts exactly when timer i ends.
+  /// Wall-clock end of the current timer. Timer i+1 starts when the chime at
+  /// the end of timer i finishes, so later boundaries depend on chime length.
   final DateTime currentEndsAt;
 
+  /// Excludes chimes still to come (their length isn't known yet).
   DateTime get sessionEndsAt => currentEndsAt.add(remainingAfterCurrent);
 
-  /// Clamped at zero: a late boundary event must not show negative time.
-  Duration currentRemaining(DateTime now) =>
-      _clamp(currentEndsAt.difference(now));
+  /// Clamped to [0, current.duration]: a late boundary event must not show
+  /// negative time, and during the chime (the timer starts when it ends) the
+  /// timer shows its full duration.
+  Duration currentRemaining(DateTime now) {
+    final d = _clamp(currentEndsAt.difference(now));
+    return d > current.duration ? current.duration : d;
+  }
 
   Duration sessionRemaining(DateTime now) =>
       _clamp(sessionEndsAt.difference(now));

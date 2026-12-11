@@ -25,12 +25,16 @@ object Transitions {
     fun start(sequence: Sequence, settings: SessionSettings, nowMs: Long): SessionState.Running =
         SessionState.Running(sequence, settings, 0, nowMs + sequence.timers[0].durationMs)
 
+    /**
+     * Paused during a chime (the current timer hasn't started yet), the
+     * remaining time is the timer's full duration.
+     */
     fun pause(state: SessionState, nowMs: Long): SessionState = when (state) {
         is SessionState.Running -> SessionState.Paused(
             state.sequence,
             state.settings,
             state.index,
-            (state.currentEndsAtMs - nowMs).coerceAtLeast(0),
+            (state.currentEndsAtMs - nowMs).coerceIn(0, state.sequence.timers[state.index].durationMs),
         )
         is SessionState.Paused, SessionState.Idle -> state
     }
@@ -59,30 +63,35 @@ object Transitions {
         }
     }
 
+    /** The chime to play if a boundary is due at [nowMs]; null if not. */
+    fun dueChime(state: SessionState, nowMs: Long): Chime? {
+        if (state !is SessionState.Running || state.currentEndsAtMs > nowMs + DUE_SLACK_MS) return null
+        val ending = state.sequence.timers[state.index]
+        return Chime(ending.soundId ?: state.settings.defaultSoundId, state.settings.vibrate)
+    }
+
     /**
      * Advances at most one boundary. One alarm is armed at a time and every
      * timer is far longer than delivery latency, so more than one boundary
      * can't be overdue in normal operation; a wall-clock jump is the only way,
      * and catching up through timers that weren't practised would be wrong.
      *
-     * The next end is the scheduled boundary plus the next duration, not
-     * [nowMs] plus it, so delivery latency doesn't accumulate.
+     * The next timer starts when the chime ends: its end is the scheduled
+     * boundary plus [chimeMs] plus its duration. Chaining from the scheduled
+     * boundary rather than [nowMs] keeps delivery latency from accumulating.
      *
      * Not due (stale or duplicate alarm, or not Running): unchanged, no chime.
      */
-    fun onBoundary(state: SessionState, nowMs: Long): BoundaryOutcome {
-        if (state !is SessionState.Running || state.currentEndsAtMs > nowMs + DUE_SLACK_MS) {
-            return BoundaryOutcome(state, null)
-        }
-        val ending = state.sequence.timers[state.index]
-        val chime = Chime(ending.soundId ?: state.settings.defaultSoundId, state.settings.vibrate)
+    fun onBoundary(state: SessionState, nowMs: Long, chimeMs: Long): BoundaryOutcome {
+        val chime = dueChime(state, nowMs)
+        if (state !is SessionState.Running || chime == null) return BoundaryOutcome(state, null)
         val next = state.index + 1
         val nextState = if (next < state.sequence.timers.size) {
             SessionState.Running(
                 state.sequence,
                 state.settings,
                 next,
-                state.currentEndsAtMs + state.sequence.timers[next].durationMs,
+                state.currentEndsAtMs + chimeMs + state.sequence.timers[next].durationMs,
             )
         } else {
             SessionState.Idle
@@ -103,6 +112,6 @@ object Transitions {
 val SessionState.Running.nextBoundaryMs: Long
     get() = currentEndsAtMs
 
-/** Wall-clock end of the whole session. */
+/** Wall-clock end of the whole session, excluding chimes still to come. */
 val SessionState.Running.sessionEndsAtMs: Long
     get() = currentEndsAtMs + sequence.timers.drop(index + 1).sumOf { it.durationMs }

@@ -30,9 +30,10 @@ sealed interface SessionState {
     }
 
     /**
-     * Only the current end time is stored; boundary k (k >= index) is
-     * [currentEndsAtMs] plus the durations of timers index+1..k. A late alarm
-     * therefore can't push later boundaries back.
+     * Only the current end time is stored. The next timer starts when the
+     * chime at this boundary ends, so its end is fixed only once the chime's
+     * length is known (Transitions.onBoundary). Chained from the scheduled
+     * boundary, so a late alarm can't push later boundaries back.
      */
     data class Running(
         override val sequence: Sequence,

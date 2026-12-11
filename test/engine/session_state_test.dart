@@ -32,6 +32,14 @@ void main() {
       expect(running.sessionEndsAt, endsAt.add(const Duration(seconds: 10)));
     });
 
+    test('during the chime the timer shows its full duration', () {
+      final duringChime = endsAt.subtract(const Duration(seconds: 22));
+      expect(
+        running.currentRemaining(duringChime),
+        const Duration(seconds: 20),
+      );
+    });
+
     test('remaining clamps at zero after the end', () {
       final late = endsAt.add(const Duration(seconds: 1));
       expect(running.currentRemaining(late), Duration.zero);

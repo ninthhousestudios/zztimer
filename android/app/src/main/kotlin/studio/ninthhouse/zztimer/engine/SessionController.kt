@@ -66,10 +66,12 @@ object SessionController {
     /** Called by BoundaryReceiver under the alarm's wake lock. */
     fun onBoundary() {
         val d = requireDeps()
-        val outcome = Transitions.onBoundary(current, now())
-        // Chime first: it's the time-critical part.
-        outcome.chime?.let(d.chime::play)
-        apply(d, outcome.next)
+        val now = now()
+        val chime = Transitions.dueChime(current, now) ?: return
+        // Chime first: it's the time-critical part. Its length sets when the
+        // next timer starts.
+        val chimeMs = d.chime.play(chime)
+        apply(d, Transitions.onBoundary(current, now, chimeMs).next)
     }
 
     fun addListener(listener: Listener) {

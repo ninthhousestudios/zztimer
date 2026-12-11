@@ -73,11 +73,15 @@ class AlarmScheduler(private val context: Context) {
 class ChimePlayer(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
 
-    fun play(chime: Chime) {
+    /**
+     * Starts the chime and returns how long it will play, in ms (capped at
+     * [MAX_MS]; 0 if it couldn't play). The next timer starts after it.
+     */
+    fun play(chime: Chime): Long {
         if (chime.vibrate) vibrate()
         val uri = soundUri() ?: run {
             Log.w(TAG, "no default sound available")
-            return
+            return 0
         }
         val player = MediaPlayer()
         try {
@@ -96,13 +100,17 @@ class ChimePlayer(private val context: Context) {
                 true
             }
             player.prepare()
+            // -1 when the length is unknown: assume the cap.
+            val lengthMs = player.duration.toLong().let { if (it <= 0) MAX_MS else it.coerceAtMost(MAX_MS) }
             player.start()
             handler.postDelayed({ releaseQuietly(player) }, MAX_MS)
+            return lengthMs
         } catch (e: Exception) {
             // IOException, IllegalStateException, SecurityException from a
             // bad URI: none of them should take the session down.
             Log.w(TAG, "chime failed", e)
             player.release()
+            return 0
         }
     }
 

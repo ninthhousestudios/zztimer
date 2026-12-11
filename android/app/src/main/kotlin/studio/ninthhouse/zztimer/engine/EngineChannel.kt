@@ -71,13 +71,19 @@ class EngineChannel(private val activity: Activity, messenger: BinaryMessenger) 
                     },
                 )
             }
-            "pause" -> result.success(SessionController.pause())
-            "resume" -> result.success(SessionController.resume())
-            "skip" -> result.success(SessionController.skip())
-            "stop" -> result.success(SessionController.stop())
+            "pause" -> command(result, SessionController::pause)
+            "resume" -> command(result, SessionController::resume)
+            "skip" -> command(result, SessionController::skip)
+            "stop" -> command(result, SessionController::stop)
             "requestNotificationPermission" -> requestNotificationPermission(result)
             else -> result.notImplemented()
         }
+    }
+
+    /** Commands reply null; Unit isn't encodable by StandardMessageCodec. */
+    private fun command(result: MethodChannel.Result, run: () -> Unit) {
+        run()
+        result.success(null)
     }
 
     private fun requestNotificationPermission(result: MethodChannel.Result) {

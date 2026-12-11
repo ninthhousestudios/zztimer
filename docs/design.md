@@ -14,8 +14,10 @@ to break the pose to stop the first alarm.
 - A **timer** has a name, a duration, and an optional sound override.
 - Timers form one ordered **sequence**. Order = position in the list.
 - Running a sequence: timer ends → chime (2–5s, plays once, optional vibration)
-  → the next timer starts **when the chime starts**. Total session time is the
-  exact sum of the durations.
+  → the next timer starts **when the chime ends**, so the pose change happens
+  after the sound, not over it. Total session time is the sum of the durations
+  plus the chimes. (Changed after the engine spike; it was "when the chime
+  starts", which made the sum exact.)
 - No separate concept for lead-in or transition. They are folded into the
   durations: e.g. 5:10 (10s settle-in + 5:00 wuji) then 5:10 (10s transition +
   5:00 immortal post). Cost: nothing signals the start of a pose. A separate
@@ -58,6 +60,9 @@ A missed or late chime is the main way this app can fail.
   the chime, and it adds stale alarms to cancel.
 - A boundary chains from the *scheduled* end, not from when the alarm arrived,
   so delivery latency (a cold process start, well under 1s) never accumulates.
+  The next timer's end is that scheduled end plus the chime's actual length
+  (capped at 5s) plus its duration. During the chime the app shows the next
+  timer at its full duration; session time left excludes chimes still to come.
   A boundary advances at most one timer; an alarm that isn't due yet (stale or
   duplicate) is a no-op.
 - A foreground service with an ongoing notification (current timer, system

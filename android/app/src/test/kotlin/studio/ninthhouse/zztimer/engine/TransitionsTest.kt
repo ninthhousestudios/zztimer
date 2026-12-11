@@ -32,21 +32,40 @@ class TransitionsTest {
     @Test
     fun `boundary chains from the scheduled end, not from now`() {
         // Alarm delivered 300ms late: the next end ignores the lateness.
-        val out = Transitions.onBoundary(running(0, 1_030_000), 1_030_300)
+        val out = Transitions.onBoundary(running(0, 1_030_000), 1_030_300, 0)
         assertEquals(running(1, 1_050_000), out.next)
         assertEquals(Chime("bell", true), out.chime)
     }
 
     @Test
+    fun `next timer starts when the chime ends`() {
+        val out = Transitions.onBoundary(running(0, 1_030_000), 1_030_300, 2_500)
+        assertEquals(running(1, 1_052_500), out.next)
+    }
+
+    @Test
+    fun `pause during the chime keeps the next timer's full duration`() {
+        // Timer b (20s) ends at 1_052_500 after a 2.5s chime from 1_030_000.
+        val paused = Transitions.pause(running(1, 1_052_500), 1_031_000)
+        assertEquals(SessionState.Paused(seq, settings, 1, 20_000), paused)
+    }
+
+    @Test
+    fun `due chime is null when nothing is due`() {
+        assertNull(Transitions.dueChime(running(1, 1_050_000), 1_040_000))
+        assertEquals(Chime("bowl", true), Transitions.dueChime(running(1, 1_050_000), 1_050_000))
+    }
+
+    @Test
     fun `boundary chimes with the ending timer's own sound`() {
-        val out = Transitions.onBoundary(running(1, 1_050_000), 1_050_000)
+        val out = Transitions.onBoundary(running(1, 1_050_000), 1_050_000, 0)
         assertEquals(Chime("bowl", true), out.chime)
         assertEquals(running(2, 1_060_000), out.next)
     }
 
     @Test
     fun `last boundary chimes and ends the session`() {
-        val out = Transitions.onBoundary(running(2, 1_060_000), 1_060_010)
+        val out = Transitions.onBoundary(running(2, 1_060_000), 1_060_010, 0)
         assertEquals(SessionState.Idle, out.next)
         assertEquals(Chime("bell", true), out.chime)
     }
@@ -54,29 +73,29 @@ class TransitionsTest {
     @Test
     fun `boundary advances at most one timer even when several are overdue`() {
         // Only reachable through a wall-clock jump; don't catch up.
-        val out = Transitions.onBoundary(running(0, 1_030_000), 2_000_000)
+        val out = Transitions.onBoundary(running(0, 1_030_000), 2_000_000, 0)
         assertEquals(running(1, 1_050_000), out.next)
     }
 
     @Test
     fun `early or duplicate boundary is a no-op`() {
         val state = running(1, 1_050_000)
-        val out = Transitions.onBoundary(state, 1_040_000)
+        val out = Transitions.onBoundary(state, 1_040_000, 0)
         assertSame(state, out.next)
         assertNull(out.chime)
     }
 
     @Test
     fun `boundary within slack counts as due`() {
-        val out = Transitions.onBoundary(running(1, 1_050_000), 1_050_000 - Transitions.DUE_SLACK_MS)
+        val out = Transitions.onBoundary(running(1, 1_050_000), 1_050_000 - Transitions.DUE_SLACK_MS, 0)
         assertEquals(running(2, 1_060_000), out.next)
     }
 
     @Test
     fun `boundary while paused or idle is a no-op`() {
         val paused = SessionState.Paused(seq, settings, 0, 5_000)
-        assertEquals(BoundaryOutcome(paused, null), Transitions.onBoundary(paused, 9_999_999))
-        assertEquals(BoundaryOutcome(SessionState.Idle, null), Transitions.onBoundary(SessionState.Idle, 0))
+        assertEquals(BoundaryOutcome(paused, null), Transitions.onBoundary(paused, 9_999_999, 0))
+        assertEquals(BoundaryOutcome(SessionState.Idle, null), Transitions.onBoundary(SessionState.Idle, 0, 0))
     }
 
     @Test

@@ -12,10 +12,11 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Binds SessionController to the method channel
  * `studio.ninthhouse.zztimer/engine` (start, pause, resume, skip, stop,
- * requestNotificationPermission) and the event channel
+ * previewChime, requestNotificationPermission) and the event channel
  * `studio.ninthhouse.zztimer/session` (encoded SessionState).
  *
- * start replies "started" | "exactAlarmDenied"; malformed arguments reply
+ * start replies "started" | "exactAlarmDenied"; previewChime takes {soundId}.
+ * Malformed arguments reply
  * error code "bad_args".
  */
 class EngineChannel(private val activity: Activity, messenger: BinaryMessenger) {
@@ -75,6 +76,14 @@ class EngineChannel(private val activity: Activity, messenger: BinaryMessenger) 
             "resume" -> command(result, SessionController::resume)
             "skip" -> command(result, SessionController::skip)
             "stop" -> command(result, SessionController::stop)
+            "previewChime" -> {
+                val soundId = call.argument<Any>("soundId") as? String
+                if (soundId == null) {
+                    result.error("bad_args", "malformed previewChime arguments", call.arguments)
+                    return
+                }
+                command(result) { SessionController.previewChime(soundId) }
+            }
             "requestNotificationPermission" -> requestNotificationPermission(result)
             else -> result.notImplemented()
         }

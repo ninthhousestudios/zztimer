@@ -116,6 +116,15 @@ Settled in the engine spike (zztimer/1), against the Android docs:
 - Only CC0 (e.g. freesound.org with the CC0 filter) or self-synthesised (sox or a
   script: singing bowl, wood block, bell). No Pixabay-style licenses (they don't
   allow redistribution in a public repo).
+- `assets/sounds/` is the only copy. Gradle generates `res/raw` from it at build
+  time (dashes become underscores), and Kotlin refers to the files as `R.raw.*`
+  (`BundledChime`): a missing file fails the build, and release resource
+  shrinking sees the references. Rejected: the Flutter asset bundle via
+  `AssetManager`, where a wrong path only shows up as silence at runtime.
+- A null or unknown sound id plays the default chime, `bells_2s`, never silence.
+- The channel's `previewChime` (`{soundId}`) plays one chime without vibration on
+  the alarm stream and never touches the session. A new preview replaces the
+  last one; a session's chime cuts a preview off.
 - Record each sound's source and license in `assets/sounds/LICENSES.md`.
 
 ## Storage

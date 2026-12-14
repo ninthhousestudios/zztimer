@@ -4,6 +4,41 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+/**
+ * Generates res/raw from assets/sounds, so the repo keeps one copy of each
+ * chime. Dashes become underscores: resource names can't contain dashes.
+ */
+abstract class ChimeResources : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sounds: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun generate() {
+        fs.sync {
+            from(sounds)
+            into(outputDir.dir("raw"))
+            rename { it.replace('-', '_') }
+        }
+    }
+}
+
+val chimeResources = tasks.register<ChimeResources>("chimeResources") {
+    sounds.from(fileTree("../../assets/sounds") { include("*.ogg") })
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(chimeResources, ChimeResources::outputDir)
+    }
+}
+
 android {
     namespace = "studio.ninthhouse.zztimer"
     compileSdk = flutter.compileSdkVersion

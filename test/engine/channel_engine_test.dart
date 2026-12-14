@@ -59,6 +59,18 @@ void main() {
     ]);
   });
 
+  test('previewChime sends the sound id', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(methods, (call) async {
+      calls.add(call);
+      return null;
+    });
+
+    await ChannelTimerEngine().previewChime('nit_notify');
+    expect(calls.single.method, 'previewChime');
+    expect(calls.single.arguments, {'soundId': 'nit_notify'});
+  });
+
   test('state events decode into SessionState', () async {
     messenger.setMockStreamHandler(
       events,

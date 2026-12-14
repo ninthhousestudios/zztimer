@@ -34,6 +34,10 @@ final class FakeEngine implements TimerEngine {
   Future<void> stop() async => commands.add('stop');
 
   @override
+  Future<void> previewChime(String soundId) async =>
+      commands.add('preview $soundId');
+
+  @override
   Future<bool> requestNotificationPermission() async => true;
 }
 
@@ -54,6 +58,21 @@ void main() {
     expect(sequence.length, 3);
     expect(sequence.timers.first.duration, const Duration(seconds: 30));
     expect(settings.vibrate, isFalse);
+  });
+
+  testWidgets('picking a chime previews it and sets the default', (
+    tester,
+  ) async {
+    final engine = FakeEngine();
+    await tester.pumpWidget(ZzTimerApp(engine: engine));
+    await tester.tap(find.text('nit_notify'));
+    await tester.pump();
+    expect(engine.commands, ['preview nit_notify']);
+    expect(engine.started, isEmpty);
+
+    await tester.tap(find.text('3 × 0:30'));
+    await tester.pump();
+    expect(engine.started.single.$2.defaultSoundId, 'nit_notify');
   });
 
   testWidgets('renders paused state and sends commands', (tester) async {

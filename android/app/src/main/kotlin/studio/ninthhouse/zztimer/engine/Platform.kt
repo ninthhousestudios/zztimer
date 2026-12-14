@@ -7,8 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -63,26 +61,45 @@ class AlarmScheduler(private val context: Context) {
 }
 
 /**
- * Plays once on USAGE_ALARM so silent/DND don't mute it, capped at
- * [MAX_MS]. Holds a partial wake lock while playing: the alarm's own wake
- * lock ends when BoundaryReceiver.onReceive returns.
- *
- * Spike: soundId is ignored; plays the system default notification sound
- * (falling back to the default alarm sound) until bundled sounds land.
+ * Plays a [BundledChime] once on USAGE_ALARM so silent/DND don't mute it,
+ * capped at [MAX_MS]. Holds a partial wake lock while playing: the alarm's own
+ * wake lock ends when BoundaryReceiver.onReceive returns.
  */
 class ChimePlayer(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
+
+    /** The last preview, possibly already finished and released. */
+    private var preview: MediaPlayer? = null
 
     /**
      * Starts the chime and returns how long it will play, in ms (capped at
      * [MAX_MS]; 0 if it couldn't play). The next timer starts after it.
      */
     fun play(chime: Chime): Long {
+        stopPreview()
         if (chime.vibrate) vibrate()
-        val uri = soundUri() ?: run {
-            Log.w(TAG, "no default sound available")
-            return 0
-        }
+        return startPlayer(BundledChime.resolve(chime.soundId))?.lengthMs ?: 0
+    }
+
+    /**
+     * Plays a chime outside any session, without vibration, on the same stream
+     * so it's heard at the real volume. Replaces the previous preview; a
+     * boundary chime cuts it off.
+     */
+    fun preview(soundId: String) {
+        stopPreview()
+        preview = startPlayer(BundledChime.resolve(soundId))?.player
+    }
+
+    private fun stopPreview() {
+        preview?.let(::releaseQuietly)
+        preview = null
+    }
+
+    private class Playing(val player: MediaPlayer, val lengthMs: Long)
+
+    /** Null if playback couldn't start. */
+    private fun startPlayer(chime: BundledChime): Playing? {
         val player = MediaPlayer()
         try {
             player.setAudioAttributes(
@@ -92,7 +109,7 @@ class ChimePlayer(private val context: Context) {
                     .build(),
             )
             player.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
-            player.setDataSource(context, uri)
+            context.resources.openRawResourceFd(chime.resId).use(player::setDataSource)
             player.setOnCompletionListener { it.release() }
             player.setOnErrorListener { mp, what, extra ->
                 Log.w(TAG, "playback error $what/$extra")
@@ -104,13 +121,13 @@ class ChimePlayer(private val context: Context) {
             val lengthMs = player.duration.toLong().let { if (it <= 0) MAX_MS else it.coerceAtMost(MAX_MS) }
             player.start()
             handler.postDelayed({ releaseQuietly(player) }, MAX_MS)
-            return lengthMs
+            return Playing(player, lengthMs)
         } catch (e: Exception) {
-            // IOException, IllegalStateException, SecurityException from a
-            // bad URI: none of them should take the session down.
-            Log.w(TAG, "chime failed", e)
+            // IOException, IllegalStateException, NotFoundException: none of
+            // them should take the session down.
+            Log.w(TAG, "chime ${chime.id} failed", e)
             player.release()
-            return 0
+            return null
         }
     }
 
@@ -123,10 +140,6 @@ class ChimePlayer(private val context: Context) {
         }
         player.release()
     }
-
-    private fun soundUri(): Uri? =
-        RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_NOTIFICATION)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
 
     private fun vibrate() {
         val effect = VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1)

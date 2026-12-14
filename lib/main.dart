@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'engine/session_state.dart';
 import 'engine/timer_engine.dart';
 import 'engine/timer_spec.dart';
+import 'model/chime.dart';
 
 void main() {
   runApp(ZzTimerApp(engine: ChannelTimerEngine()));
@@ -37,23 +38,32 @@ final class Preset {
   final List<TimerSpec> timers;
 }
 
-const presets = [
-  Preset('3 × 0:05', [
+final presets = [
+  const Preset('3 × 0:05', [
     TimerSpec(name: 'One', duration: Duration(seconds: 5)),
     TimerSpec(name: 'Two', duration: Duration(seconds: 5)),
     TimerSpec(name: 'Three', duration: Duration(seconds: 5)),
   ]),
-  Preset('3 × 0:30', [
+  const Preset('3 × 0:30', [
     TimerSpec(name: 'One', duration: Duration(seconds: 30)),
     TimerSpec(name: 'Two', duration: Duration(seconds: 30)),
     TimerSpec(name: 'Three', duration: Duration(seconds: 30)),
   ]),
-  Preset('2 × 5:10', [
+  const Preset('2 × 5:10', [
     TimerSpec(name: 'Wuji', duration: Duration(minutes: 5, seconds: 10)),
     TimerSpec(
       name: 'Immortal post',
       duration: Duration(minutes: 5, seconds: 10),
     ),
+  ]),
+  // Every chime as a timer override, whatever the default is.
+  Preset('Each chime, 0:20', [
+    for (final chime in Chime.values)
+      TimerSpec(
+        name: chime.id,
+        duration: const Duration(seconds: 20),
+        soundId: chime.id,
+      ),
   ]),
 ];
 
@@ -70,6 +80,7 @@ class EngineTestScreen extends StatefulWidget {
 class _EngineTestScreenState extends State<EngineTestScreen> {
   SessionState _state = const Idle();
   bool _vibrate = true;
+  Chime _chime = Chime.bells;
   StreamSubscription<SessionState>? _sub;
 
   /// Repaint only. Remaining time is always computed from the absolute end
@@ -105,7 +116,7 @@ class _EngineTestScreenState extends State<EngineTestScreen> {
     await widget.engine.requestNotificationPermission();
     final result = await widget.engine.start(
       Sequence(preset.timers),
-      SessionSettings(vibrate: _vibrate),
+      SessionSettings(vibrate: _vibrate, defaultSoundId: _chime.id),
     );
     switch (result) {
       case Started():
@@ -115,6 +126,11 @@ class _EngineTestScreenState extends State<EngineTestScreen> {
           const SnackBar(content: Text('Exact alarms are not allowed.')),
         );
     }
+  }
+
+  Future<void> _pickChime(Chime chime) {
+    setState(() => _chime = chime);
+    return widget.engine.previewChime(chime.id);
   }
 
   @override
@@ -156,6 +172,17 @@ class _EngineTestScreenState extends State<EngineTestScreen> {
             title: const Text('Vibrate'),
             value: _vibrate,
             onChanged: (v) => setState(() => _vibrate = v),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final chime in Chime.values)
+                ChoiceChip(
+                  label: Text(chime.id),
+                  selected: chime == _chime,
+                  onSelected: (_) => _pickChime(chime),
+                ),
+            ],
           ),
           for (final preset in presets)
             ListTile(

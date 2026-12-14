@@ -43,6 +43,11 @@ abstract interface class TimerEngine {
 
   Future<void> stop();
 
+  /// Plays one chime once, without vibration, on the alarm stream. Doesn't
+  /// start or change a session. A new preview replaces the previous one; a
+  /// session's own chime cuts it off.
+  Future<void> previewChime(String soundId);
+
   /// Android 13+: asks for POST_NOTIFICATIONS. Returns whether it's granted.
   /// A denial doesn't block a session: the chime still fires, only the
   /// notification controls are hidden.
@@ -95,6 +100,10 @@ final class ChannelTimerEngine implements TimerEngine {
 
   @override
   Future<void> stop() => _methods.invokeMethod<void>('stop');
+
+  @override
+  Future<void> previewChime(String soundId) =>
+      _methods.invokeMethod<void>('previewChime', {'soundId': soundId});
 
   @override
   Future<bool> requestNotificationPermission() async =>

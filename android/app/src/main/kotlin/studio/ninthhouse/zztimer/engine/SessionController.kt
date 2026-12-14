@@ -63,6 +63,9 @@ object SessionController {
 
     fun stop() = transition { SessionState.Idle }
 
+    /** Plays one chime; session state is neither read nor changed. */
+    fun previewChime(soundId: String) = requireDeps().chime.preview(soundId)
+
     /** Called by BoundaryReceiver under the alarm's wake lock. */
     fun onBoundary() {
         val d = requireDeps()

@@ -58,6 +58,9 @@ A missed or late chime is the main way this app can fail.
   exempt from Doze). It is re-armed after every transition. Arming every boundary
   up front buys nothing: whatever stops the next arm from happening also stops
   the chime, and it adds stale alarms to cancel.
+- Seen on device (zztimer/7): with a 5:10 timer running, `dumpsys deviceidle
+  force-idle` can't reach deep Doze; with no session it can. The armed alarm
+  keeps the phone out of it. Not tested with much longer timers.
 - A boundary chains from the *scheduled* end, not from when the alarm arrived,
   so delivery latency (a cold process start, well under 1s) never accumulates.
   The next timer's end is that scheduled end plus the chime's actual length

@@ -49,3 +49,6 @@ app.*.map.json
 
 # Raw freesound downloads (bells.wav is ~60 MB); fetch from the URLs in tool/sounds/make_candidates.py
 /tool/sounds/originals/
+
+# sutra code-graph index
+.sutra/

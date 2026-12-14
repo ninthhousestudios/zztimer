@@ -14,14 +14,9 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  test('first run: the two-pose practice, default settings', () async {
+  test('first run: empty sequence, default settings', () async {
     final repo = TimerRepository();
-    final sequence = await repo.loadSequence();
-    expect(sequence.timers.map((t) => t.name), ['Wuji', 'Immortal post']);
-    expect(
-      sequence.timers.map((t) => t.duration),
-      everyElement(const Duration(minutes: 5, seconds: 10)),
-    );
+    expect((await repo.loadSequence()).timers, isEmpty);
     expect(await repo.loadSettings(), const Settings());
   });
 
@@ -44,12 +39,6 @@ void main() {
     expect(await reopened.loadSettings(), settings);
   });
 
-  test('an emptied sequence stays empty, not reset to first run', () async {
-    final repo = TimerRepository();
-    await repo.saveSequence(TimerSequence(const []));
-    expect((await repo.loadSequence()).timers, isEmpty);
-  });
-
   testWidgets('unreadable data loads defaults, reports, stays on disk', (
     tester,
   ) async {
@@ -57,7 +46,7 @@ void main() {
     final repo = TimerRepository(prefs: prefs);
     for (final bad in ['not json', '{"timers": 3}']) {
       await prefs.setString(TimerRepository.sequenceKey, bad);
-      expect((await repo.loadSequence()).timers, hasLength(2));
+      expect((await repo.loadSequence()).timers, isEmpty);
       expect(tester.takeException(), isFormatException);
       expect(await prefs.getString(TimerRepository.sequenceKey), bad);
     }

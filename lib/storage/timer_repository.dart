@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../model/practice_timer.dart';
 import '../model/settings.dart';
 import '../model/timer_sequence.dart';
 
 /// Loads and saves the sequence and settings as JSON strings.
 ///
-/// Missing data (first run) loads as defaults. So does unreadable data, which
-/// is also reported through [FlutterError.reportError]: the app has to open.
-/// The unreadable value stays on disk until the next save.
+/// Missing data (first run) loads as an empty sequence and default settings.
+/// So does unreadable data, which is also reported through
+/// [FlutterError.reportError]: the app has to open. The unreadable value stays
+/// on disk until the next save.
 final class TimerRepository {
   TimerRepository({SharedPreferencesAsync? prefs})
     : _prefs = prefs ?? SharedPreferencesAsync();
@@ -22,7 +22,7 @@ final class TimerRepository {
   final SharedPreferencesAsync _prefs;
 
   Future<TimerSequence> loadSequence() =>
-      _load(sequenceKey, TimerSequence.fromJson, _firstRunSequence);
+      _load(sequenceKey, TimerSequence.fromJson, () => TimerSequence(const []));
 
   Future<void> saveSequence(TimerSequence sequence) =>
       _prefs.setString(sequenceKey, jsonEncode(sequence.toJson()));
@@ -54,13 +54,4 @@ final class TimerRepository {
       return fallback();
     }
   }
-
-  /// The practice the app was built for (docs/design.md § Core model).
-  static TimerSequence _firstRunSequence() => TimerSequence([
-    for (final name in const ['Wuji', 'Immortal post'])
-      PracticeTimer.create(
-        customName: name,
-        duration: const Duration(minutes: 5, seconds: 10),
-      ),
-  ]);
 }

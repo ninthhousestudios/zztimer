@@ -130,8 +130,8 @@ database.
 - Chimes are stored and sent to the engine by a fixed id: the file name with
   underscores (`bells_2s`), so it's valid as an Android resource name. An unknown
   id falls back to the default chime.
-- First run: Wuji and Immortal post, 5:10 each; default chime `bells_2s`,
-  vibration on. An emptied list stays empty.
+- First run: an empty list; default chime `bells_2s`, vibration on. A starter
+  practice may come with v2 routines.
 - Unreadable data loads as defaults instead of blocking the app, and is
   overwritten by the next save.
 

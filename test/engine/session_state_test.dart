@@ -34,11 +34,15 @@ void main() {
       expect(running.sessionEndsAt, endsAt.add(const Duration(seconds: 10)));
     });
 
-    test('during the chime the timer shows its full duration', () {
+    test('during the chime the time left stands at the full duration', () {
       final duringChime = endsAt.subtract(const Duration(seconds: 22));
       expect(
         running.currentRemaining(duringChime),
         const Duration(seconds: 20),
+      );
+      expect(
+        running.sessionRemaining(duringChime),
+        const Duration(seconds: 30),
       );
     });
 

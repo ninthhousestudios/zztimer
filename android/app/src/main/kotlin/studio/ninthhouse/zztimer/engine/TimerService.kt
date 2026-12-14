@@ -9,7 +9,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import studio.ninthhouse.zztimer.MainActivity
 
 /**
@@ -22,6 +24,10 @@ import studio.ninthhouse.zztimer.MainActivity
  */
 class TimerService : Service() {
     private val listener = SessionController.Listener(::render)
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Switches from the still time shown during a chime to the countdown. */
+    private val startCountdown = Runnable { render(SessionController.state) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,15 +55,23 @@ class TimerService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(startCountdown)
         SessionController.removeListener(listener)
         SessionController.serviceRunning = false
         super.onDestroy()
     }
 
     private fun render(state: SessionState) {
+        handler.removeCallbacks(startCountdown)
         when (state) {
-            is SessionState.Active ->
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build(state))
+            is SessionState.Active -> {
+                val now = System.currentTimeMillis()
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build(state, now))
+                // Display only, so a Handler is enough: it stalls while the
+                // phone sleeps and catches up when it wakes.
+                val wait = (state as? SessionState.Running)?.untilStartMs(now) ?: 0
+                if (wait > 0) handler.postDelayed(startCountdown, wait)
+            }
             SessionState.Idle -> {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -66,7 +80,7 @@ class TimerService : Service() {
     }
 
     private fun startForeground(state: SessionState) {
-        val notification = build(state as? SessionState.Active)
+        val notification = build(state as? SessionState.Active, System.currentTimeMillis())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         } else {
@@ -75,7 +89,7 @@ class TimerService : Service() {
     }
 
     /** [state] null: the brief notification shown before stopping. */
-    private fun build(state: SessionState.Active?): Notification {
+    private fun build(state: SessionState.Active?, nowMs: Long): Notification {
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setOngoing(true)
@@ -92,12 +106,20 @@ class TimerService : Service() {
         val timer = state.sequence.timers[state.index]
         builder.setContentTitle("${state.index + 1}/${state.sequence.timers.size} · ${timer.name}")
         when (state) {
-            is SessionState.Running -> builder
-                .setWhen(state.currentEndsAtMs)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true)
-                .addAction(action("Pause", ACTION_PAUSE))
+            is SessionState.Running -> {
+                if (state.untilStartMs(nowMs) > 0) {
+                    // The end time includes the rest of the chime, so a
+                    // countdown to it would show more than the duration.
+                    builder.setShowWhen(false).setContentText("${formatMs(timer.durationMs)} left")
+                } else {
+                    builder
+                        .setWhen(state.currentEndsAtMs)
+                        .setShowWhen(true)
+                        .setUsesChronometer(true)
+                        .setChronometerCountDown(true)
+                }
+                builder.addAction(action("Pause", ACTION_PAUSE))
+            }
             is SessionState.Paused -> builder
                 .setShowWhen(false)
                 .setContentText("Paused · ${formatMs(state.currentRemainingMs)} left")

@@ -112,6 +112,13 @@ object Transitions {
 val SessionState.Running.nextBoundaryMs: Long
     get() = currentEndsAtMs
 
+/**
+ * Time until the current timer starts: positive only during the chime before
+ * it, when its end is already fixed but the countdown hasn't begun.
+ */
+fun SessionState.Running.untilStartMs(nowMs: Long): Long =
+    (currentEndsAtMs - sequence.timers[index].durationMs - nowMs).coerceAtLeast(0)
+
 /** Wall-clock end of the whole session, excluding chimes still to come. */
 val SessionState.Running.sessionEndsAtMs: Long
     get() = currentEndsAtMs + sequence.timers.drop(index + 1).sumOf { it.durationMs }

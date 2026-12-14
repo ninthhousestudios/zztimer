@@ -70,8 +70,11 @@ A missed or late chime is the main way this app can fail.
 - A boundary chains from the *scheduled* end, not from when the alarm arrived,
   so delivery latency (a cold process start, well under 1s) never accumulates.
   The next timer's end is that scheduled end plus the chime's actual length
-  (capped at 5s) plus its duration. During the chime the app shows the next
-  timer at its full duration; session time left excludes chimes still to come.
+  (capped at 5s) plus its duration. During the chime the app and the
+  notification show the next timer at its full duration, standing still. Session
+  time left excludes all chimes, so it also stands still during one. Rejected:
+  estimating the chimes still to come, which would make the total differ from
+  the sum of the durations the user entered.
   A boundary advances at most one timer; an alarm that isn't due yet (stale or
   duplicate) is a no-op.
 - A foreground service with an ongoing notification (current timer, system

@@ -51,6 +51,15 @@ class TransitionsTest {
     }
 
     @Test
+    fun `time until start is positive only during the chime`() {
+        // Timer b (20s) starts at 1_032_500, after a 2.5s chime.
+        val state = running(1, 1_052_500)
+        assertEquals(1_500, state.untilStartMs(1_031_000))
+        assertEquals(0, state.untilStartMs(1_032_500))
+        assertEquals(0, state.untilStartMs(1_040_000))
+    }
+
+    @Test
     fun `due chime is null when nothing is due`() {
         assertNull(Transitions.dueChime(running(1, 1_050_000), 1_040_000))
         assertEquals(Chime("bowl", true), Transitions.dueChime(running(1, 1_050_000), 1_050_000))

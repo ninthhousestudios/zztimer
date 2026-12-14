@@ -86,8 +86,13 @@ final class Running extends ActiveSession {
     return d > current.duration ? current.duration : d;
   }
 
-  Duration sessionRemaining(DateTime now) =>
-      _clamp(sessionEndsAt.difference(now));
+  /// Excludes the chime being played, like [currentRemaining], as well as
+  /// those still to come.
+  Duration sessionRemaining(DateTime now) {
+    final d = _clamp(sessionEndsAt.difference(now));
+    final full = current.duration + remainingAfterCurrent;
+    return d > full ? full : d;
+  }
 
   static Duration _clamp(Duration d) => d.isNegative ? Duration.zero : d;
 

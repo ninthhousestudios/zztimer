@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../engine/timer_spec.dart';
@@ -27,6 +29,10 @@ final class TimerSequence {
   final List<PracticeTimer> timers;
 
   TimerSequence add(PracticeTimer timer) => TimerSequence([...timers, timer]);
+
+  /// Puts [timer] at [index], or at the end if the list is shorter than that.
+  TimerSequence insert(int index, PracticeTimer timer) =>
+      TimerSequence([...timers]..insert(min(index, timers.length), timer));
 
   /// Replaces the timer that has the same id as [timer].
   TimerSequence update(PracticeTimer timer) => TimerSequence([

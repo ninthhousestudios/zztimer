@@ -35,8 +35,13 @@ to break the pose to stop the first alarm.
 - Card play = run **that timer only**.
 - Bottom: **Play all** runs the whole sequence in order.
 - Add timer (FAB). Tap a card to edit: name, duration (keypad entry like the
-  stock app), sound override (or "use default").
-- Settings: global default sound, vibration on/off.
+  stock app), sound override (or "use default"). When editing, the first digit
+  typed replaces the old duration; backspace edits it instead.
+- Delete is immediate, with an Undo snack bar instead of a confirmation.
+- Settings: global default sound, vibration on/off. Tapping a sound, here or in
+  the edit screen, selects and plays it.
+- Debug builds only: an "Engine test" button opens a screen with short preset
+  sequences and raw session controls, for on-device engine checks.
 
 ### Running state
 

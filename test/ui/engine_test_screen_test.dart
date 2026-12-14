@@ -1,52 +1,19 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zztimer/engine/session_state.dart';
-import 'package:zztimer/engine/timer_engine.dart';
 import 'package:zztimer/engine/timer_spec.dart';
-import 'package:zztimer/main.dart';
+import 'package:zztimer/debug/engine_test_screen.dart';
 
-final class FakeEngine implements TimerEngine {
-  final controller = StreamController<SessionState>.broadcast();
-  final started = <(Sequence, SessionSettings)>[];
-  final commands = <String>[];
-
-  @override
-  Stream<SessionState> get states => controller.stream;
-
-  @override
-  Future<StartResult> start(Sequence sequence, SessionSettings settings) async {
-    started.add((sequence, settings));
-    return const Started();
-  }
-
-  @override
-  Future<void> pause() async => commands.add('pause');
-
-  @override
-  Future<void> resume() async => commands.add('resume');
-
-  @override
-  Future<void> skip() async => commands.add('skip');
-
-  @override
-  Future<void> stop() async => commands.add('stop');
-
-  @override
-  Future<void> previewChime(String soundId) async =>
-      commands.add('preview $soundId');
-
-  @override
-  Future<bool> requestNotificationPermission() async => true;
-}
+import '../fake_engine.dart';
 
 void main() {
   testWidgets('preset starts the engine with the vibrate setting', (
     tester,
   ) async {
     final engine = FakeEngine();
-    await tester.pumpWidget(ZzTimerApp(engine: engine));
+    await tester.pumpWidget(
+      MaterialApp(home: EngineTestScreen(engine: engine)),
+    );
     expect(find.text('Idle'), findsOneWidget);
 
     await tester.tap(find.byType(Switch));
@@ -64,7 +31,9 @@ void main() {
     tester,
   ) async {
     final engine = FakeEngine();
-    await tester.pumpWidget(ZzTimerApp(engine: engine));
+    await tester.pumpWidget(
+      MaterialApp(home: EngineTestScreen(engine: engine)),
+    );
     await tester.tap(find.text('nit_notify'));
     await tester.pump();
     expect(engine.commands, ['preview nit_notify']);
@@ -77,7 +46,9 @@ void main() {
 
   testWidgets('renders paused state and sends commands', (tester) async {
     final engine = FakeEngine();
-    await tester.pumpWidget(ZzTimerApp(engine: engine));
+    await tester.pumpWidget(
+      MaterialApp(home: EngineTestScreen(engine: engine)),
+    );
     engine.controller.add(
       Paused(
         sequence: Sequence(presets[1].timers),

@@ -18,7 +18,7 @@ class WireTest {
         Wire.fromJsonValue(fixture(name)) as? Map<*, *> ?: error("fixture $name is an object")
 
     private val seq = Sequence.of(
-        listOf(TimerSpec("Wuji", 310_000, null), TimerSpec("Immortal post", 310_000, "bowl")),
+        listOf(TimerSpec("t1", "Wuji", 310_000, null), TimerSpec("t2", "Immortal post", 310_000, "bowl")),
     ) ?: error("test sequence is valid")
     private val settings = SessionSettings(vibrate = true, defaultSoundId = null)
 
@@ -52,8 +52,9 @@ class WireTest {
     fun `rejects malformed start arguments`() {
         assertNull(Wire.decodeSequence(null))
         assertNull(Wire.decodeSequence(emptyList<Any>()))
-        assertNull(Wire.decodeSequence(listOf(mapOf("name" to "x", "durationMs" to "10"))))
-        assertNull(Wire.decodeSequence(listOf(mapOf("name" to "x", "durationMs" to 10, "soundId" to 3))))
+        assertNull(Wire.decodeSequence(listOf(mapOf("id" to "t", "name" to "x", "durationMs" to "10"))))
+        assertNull(Wire.decodeSequence(listOf(mapOf("id" to "t", "name" to "x", "durationMs" to 10, "soundId" to 3))))
+        assertNull(Wire.decodeSequence(listOf(mapOf("name" to "x", "durationMs" to 10))))
         assertNull(Wire.decodeSettings(mapOf("vibrate" to "yes")))
     }
 

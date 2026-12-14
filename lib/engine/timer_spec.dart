@@ -3,22 +3,37 @@ import 'package:flutter/foundation.dart';
 /// One timer in a sequence.
 @immutable
 final class TimerSpec {
-  const TimerSpec({required this.name, required this.duration, this.soundId});
+  const TimerSpec({
+    required this.id,
+    required this.name,
+    required this.duration,
+    this.soundId,
+  });
 
   /// Decodes a channel payload. Throws [StateError] on a malformed map: the
   /// payload comes from our own Kotlin side, so a bad shape is a contract bug.
   factory TimerSpec.fromWire(Map<Object?, Object?> wire) => switch (wire) {
-    {'name': final String name, 'durationMs': final int ms} => TimerSpec(
-      name: name,
-      duration: Duration(milliseconds: ms),
-      soundId: switch (wire['soundId']) {
-        null => null,
-        final String id => id,
-        final other => throw StateError('invariant: soundId is $other'),
-      },
-    ),
+    {
+      'id': final String id,
+      'name': final String name,
+      'durationMs': final int ms,
+    } =>
+      TimerSpec(
+        id: id,
+        name: name,
+        duration: Duration(milliseconds: ms),
+        soundId: switch (wire['soundId']) {
+          null => null,
+          final String id => id,
+          final other => throw StateError('invariant: soundId is $other'),
+        },
+      ),
     _ => throw StateError('invariant: malformed timer $wire'),
   };
+
+  /// Opaque to the engine, which reports it back in the session state. Tells
+  /// the UI which card is running, also after the app was killed and reopened.
+  final String id;
 
   final String name;
   final Duration duration;
@@ -27,6 +42,7 @@ final class TimerSpec {
   final String? soundId;
 
   Map<String, Object?> toWire() => {
+    'id': id,
     'name': name,
     'durationMs': duration.inMilliseconds,
     'soundId': soundId,
@@ -35,12 +51,13 @@ final class TimerSpec {
   @override
   bool operator ==(Object other) =>
       other is TimerSpec &&
+      other.id == id &&
       other.name == name &&
       other.duration == duration &&
       other.soundId == soundId;
 
   @override
-  int get hashCode => Object.hash(name, duration, soundId);
+  int get hashCode => Object.hash(id, name, duration, soundId);
 }
 
 /// A non-empty, ordered list of timers, each with a positive duration.

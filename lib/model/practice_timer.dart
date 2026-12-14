@@ -68,8 +68,12 @@ final class PracticeTimer {
   /// which therefore follows later duration changes.
   String get name => customName ?? defaultTimerName(duration);
 
-  TimerSpec toSpec() =>
-      TimerSpec(name: name, duration: duration, soundId: chimeOverride?.id);
+  TimerSpec toSpec() => TimerSpec(
+    id: id,
+    name: name,
+    duration: duration,
+    soundId: chimeOverride?.id,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,

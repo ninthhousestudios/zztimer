@@ -3,16 +3,18 @@ import 'package:zztimer/engine/session_state.dart';
 import 'package:zztimer/engine/timer_spec.dart';
 
 final sequence = Sequence(const [
-  TimerSpec(name: 'a', duration: Duration(seconds: 30)),
-  TimerSpec(name: 'b', duration: Duration(seconds: 20)),
-  TimerSpec(name: 'c', duration: Duration(seconds: 10)),
+  TimerSpec(id: 'a', name: 'a', duration: Duration(seconds: 30)),
+  TimerSpec(id: 'b', name: 'b', duration: Duration(seconds: 20)),
+  TimerSpec(id: 'c', name: 'c', duration: Duration(seconds: 10)),
 ]);
 
 void main() {
   test('sequence rejects empty and non-positive durations', () {
     expect(() => Sequence(const []), throwsArgumentError);
     expect(
-      () => Sequence(const [TimerSpec(name: 'x', duration: Duration.zero)]),
+      () => Sequence(const [
+        TimerSpec(id: 'x', name: 'x', duration: Duration.zero),
+      ]),
       throwsArgumentError,
     );
   });

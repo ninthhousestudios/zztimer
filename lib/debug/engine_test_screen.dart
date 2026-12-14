@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../engine/session_state.dart';
@@ -7,6 +6,7 @@ import '../engine/timer_engine.dart';
 import '../engine/timer_spec.dart';
 import '../model/chime.dart';
 import '../ui/format.dart';
+import '../ui/now_builder.dart';
 
 /// A preset sequence for driving the engine by hand.
 @immutable
@@ -19,18 +19,23 @@ final class Preset {
 
 final presets = [
   const Preset('3 × 0:05', [
-    TimerSpec(name: 'One', duration: Duration(seconds: 5)),
-    TimerSpec(name: 'Two', duration: Duration(seconds: 5)),
-    TimerSpec(name: 'Three', duration: Duration(seconds: 5)),
+    TimerSpec(id: 'One', name: 'One', duration: Duration(seconds: 5)),
+    TimerSpec(id: 'Two', name: 'Two', duration: Duration(seconds: 5)),
+    TimerSpec(id: 'Three', name: 'Three', duration: Duration(seconds: 5)),
   ]),
   const Preset('3 × 0:30', [
-    TimerSpec(name: 'One', duration: Duration(seconds: 30)),
-    TimerSpec(name: 'Two', duration: Duration(seconds: 30)),
-    TimerSpec(name: 'Three', duration: Duration(seconds: 30)),
+    TimerSpec(id: 'One', name: 'One', duration: Duration(seconds: 30)),
+    TimerSpec(id: 'Two', name: 'Two', duration: Duration(seconds: 30)),
+    TimerSpec(id: 'Three', name: 'Three', duration: Duration(seconds: 30)),
   ]),
   const Preset('2 × 5:10', [
-    TimerSpec(name: 'Wuji', duration: Duration(minutes: 5, seconds: 10)),
     TimerSpec(
+      id: 'Wuji',
+      name: 'Wuji',
+      duration: Duration(minutes: 5, seconds: 10),
+    ),
+    TimerSpec(
+      id: 'Immortal post',
       name: 'Immortal post',
       duration: Duration(minutes: 5, seconds: 10),
     ),
@@ -39,6 +44,7 @@ final presets = [
   Preset('Each chime, 0:20', [
     for (final chime in Chime.values)
       TimerSpec(
+        id: chime.id,
         name: chime.id,
         duration: const Duration(seconds: 20),
         soundId: chime.id,
@@ -49,47 +55,22 @@ final presets = [
 /// Bare-bones screen for testing the engine on a device, with short presets.
 /// Debug builds only, see the list screen's menu. Not part of the v1 UI.
 class EngineTestScreen extends StatefulWidget {
-  const EngineTestScreen({super.key, required this.engine});
+  const EngineTestScreen({
+    super.key,
+    required this.engine,
+    required this.session,
+  });
 
   final TimerEngine engine;
+  final ValueListenable<SessionState> session;
 
   @override
   State<EngineTestScreen> createState() => _EngineTestScreenState();
 }
 
 class _EngineTestScreenState extends State<EngineTestScreen> {
-  SessionState _state = const Idle();
   bool _vibrate = true;
   Chime _chime = Chime.bells;
-  StreamSubscription<SessionState>? _sub;
-
-  /// Repaint only. Remaining time is always computed from the absolute end
-  /// time in [_state]; this timer never advances anything.
-  Timer? _repaint;
-
-  @override
-  void initState() {
-    super.initState();
-    _sub = widget.engine.states.listen(_onState);
-  }
-
-  @override
-  void dispose() {
-    _repaint?.cancel();
-    unawaited(_sub?.cancel());
-    super.dispose();
-  }
-
-  void _onState(SessionState state) {
-    setState(() => _state = state);
-    _repaint?.cancel();
-    _repaint = state is Running
-        ? Timer.periodic(
-            const Duration(milliseconds: 200),
-            (_) => setState(() {}),
-          )
-        : null;
-  }
 
   Future<void> _start(Preset preset) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -114,35 +95,45 @@ class _EngineTestScreenState extends State<EngineTestScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.session,
+    builder: (context, state, _) => _screen(context, state),
+  );
+
+  Widget _screen(BuildContext context, SessionState state) {
     final text = Theme.of(context).textTheme;
-    final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(title: const Text('Engine test')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ..._status(_state, now, text),
+          NowBuilder(
+            ticking: state is Running,
+            builder: (context, now) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: _status(state, now, text),
+            ),
+          ),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             children: [
-              switch (_state) {
+              switch (state) {
                 Paused() => FilledButton(
                   onPressed: widget.engine.resume,
                   child: const Text('Resume'),
                 ),
                 _ => FilledButton(
-                  onPressed: _state is Running ? widget.engine.pause : null,
+                  onPressed: state is Running ? widget.engine.pause : null,
                   child: const Text('Pause'),
                 ),
               },
               OutlinedButton(
-                onPressed: _state is ActiveSession ? widget.engine.skip : null,
+                onPressed: state is ActiveSession ? widget.engine.skip : null,
                 child: const Text('Skip'),
               ),
               OutlinedButton(
-                onPressed: _state is ActiveSession ? widget.engine.stop : null,
+                onPressed: state is ActiveSession ? widget.engine.stop : null,
                 child: const Text('Stop'),
               ),
             ],

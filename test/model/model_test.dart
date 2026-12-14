@@ -153,8 +153,8 @@ void main() {
     expect(
       s.toEngine(),
       Sequence(const [
-        TimerSpec(name: '5m Timer', duration: d),
-        TimerSpec(name: 'Wuji', duration: d, soundId: 'nit_notify'),
+        TimerSpec(id: 'a', name: '5m Timer', duration: d),
+        TimerSpec(id: 'b', name: 'Wuji', duration: d, soundId: 'nit_notify'),
       ]),
     );
     expect(TimerSequence(const []).toEngine(), isNull);

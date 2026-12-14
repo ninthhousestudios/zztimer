@@ -1,8 +1,8 @@
 {
   "kind": "paused",
   "sequence": [
-    {"name": "Wuji", "durationMs": 310000, "soundId": null},
-    {"name": "Immortal post", "durationMs": 310000, "soundId": "bowl"}
+    {"id": "t1", "name": "Wuji", "durationMs": 310000, "soundId": null},
+    {"id": "t2", "name": "Immortal post", "durationMs": 310000, "soundId": "bowl"}
   ],
   "index": 0,
   "currentRemainingMs": 125500

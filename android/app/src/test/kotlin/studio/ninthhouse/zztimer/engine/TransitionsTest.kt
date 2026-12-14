@@ -9,9 +9,9 @@ class TransitionsTest {
     private val settings = SessionSettings(vibrate = true, defaultSoundId = "bell")
     private val seq = Sequence.of(
         listOf(
-            TimerSpec("a", 30_000, null),
-            TimerSpec("b", 20_000, "bowl"),
-            TimerSpec("c", 10_000, null),
+            TimerSpec("a", "a", 30_000, null),
+            TimerSpec("b", "b", 20_000, "bowl"),
+            TimerSpec("c", "c", 10_000, null),
         ),
     ) ?: error("test sequence is valid")
 
@@ -20,8 +20,8 @@ class TransitionsTest {
     @Test
     fun `sequence rejects empty and non-positive durations`() {
         assertNull(Sequence.of(emptyList()))
-        assertNull(Sequence.of(listOf(TimerSpec("x", 0, null))))
-        assertNull(Sequence.of(listOf(TimerSpec("x", 1000, null), TimerSpec("y", -1, null))))
+        assertNull(Sequence.of(listOf(TimerSpec("x", "x", 0, null))))
+        assertNull(Sequence.of(listOf(TimerSpec("x", "x", 1000, null), TimerSpec("y", "y", -1, null))))
     }
 
     @Test

@@ -1,14 +1,18 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:zztimer/engine/session_state.dart';
+import 'package:zztimer/engine/timer_spec.dart';
 import 'package:zztimer/main.dart';
 import 'package:zztimer/model/chime.dart';
 import 'package:zztimer/model/practice_timer.dart';
 import 'package:zztimer/model/settings.dart';
 import 'package:zztimer/model/timer_sequence.dart';
 import 'package:zztimer/state/app_store.dart';
+import 'package:zztimer/state/session_notifier.dart';
 import 'package:zztimer/storage/timer_repository.dart';
 
 import '../fake_engine.dart';
@@ -41,7 +45,11 @@ void main() {
     final repository = TimerRepository(prefs: SharedPreferencesAsync());
     await repository.saveSequence(TimerSequence(timers));
     final store = await AppStore.load(repository);
-    await tester.pumpWidget(ZzTimerApp(store: store, engine: engine));
+    final session = SessionNotifier(engine);
+    addTearDown(session.dispose);
+    await tester.pumpWidget(
+      ZzTimerApp(store: store, engine: engine, session: session),
+    );
   }
 
   // Read back through a new repository: what a restart would show.
@@ -240,5 +248,237 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit timer'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('running session', () {
+    final both = Sequence([wuji.toSpec(), post.toSpec()]);
+
+    Future<void> report(WidgetTester tester, SessionState state) async {
+      engine.controller.add(state);
+      // Delivers the event, builds it, then finishes the scroll. Not
+      // pumpAndSettle: it would move the clock by an unknown amount.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Running running(Sequence sequence, int index, Duration left) => Running(
+      sequence: sequence,
+      index: index,
+      currentEndsAt: clock.now().add(left),
+    );
+
+    Finder inCard(String name, Finder finder) => find.descendant(
+      of: find.ancestor(of: find.text(name), matching: find.byType(Card)),
+      matching: finder,
+    );
+
+    double ring(WidgetTester tester, String name) =>
+        tester
+            .widget<CircularProgressIndicator>(
+              inCard(name, find.byType(CircularProgressIndicator)),
+            )
+            .value ??
+        -1;
+
+    testWidgets('the current card and the header count down', (tester) async {
+      await open(tester, [wuji, post]);
+      await report(tester, running(both, 0, const Duration(seconds: 155)));
+
+      expect(find.text('1/2 · 12:35 left'), findsOneWidget);
+      expect(inCard('Wuji', find.text('2:35')), findsOneWidget);
+      expect(ring(tester, 'Wuji'), closeTo(0.5, 0.001));
+      expect(inCard('Immortal post', find.text('10:00')), findsOneWidget);
+      expect(ring(tester, 'Immortal post'), 1);
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('1/2 · 12:30 left'), findsOneWidget);
+      expect(inCard('Wuji', find.text('2:30')), findsOneWidget);
+
+      await report(tester, running(both, 1, const Duration(minutes: 1)));
+      expect(find.text('2/2 · 1:00 left'), findsOneWidget);
+      expect(inCard('Wuji', find.text('5:10')), findsOneWidget);
+      expect(inCard('Immortal post', find.text('1:00')), findsOneWidget);
+
+      await report(tester, const Idle());
+      expect(find.text('Timers'), findsOneWidget);
+      expect(find.text('Play all'), findsOneWidget);
+    });
+
+    testWidgets('paused: the time stands still; resume from bar or card', (
+      tester,
+    ) async {
+      await open(tester, [wuji, post]);
+      await report(
+        tester,
+        Paused(
+          sequence: both,
+          index: 0,
+          currentRemaining: const Duration(seconds: 90),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('1/2 · 11:30 left'), findsOneWidget);
+      expect(inCard('Wuji', find.text('1:30')), findsOneWidget);
+
+      await tester.tap(find.text('Resume'));
+      await tester.tap(inCard('Wuji', find.byTooltip('Resume')));
+      expect(engine.commands, ['resume', 'resume']);
+    });
+
+    testWidgets('pause, skip and stop', (tester) async {
+      await open(tester, [wuji, post]);
+      await report(tester, running(both, 0, const Duration(minutes: 1)));
+      await tester.tap(find.text('Pause'));
+      await tester.tap(inCard('Wuji', find.byTooltip('Pause')));
+      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Stop'));
+      expect(engine.commands, ['pause', 'pause', 'skip', 'stop']);
+    });
+
+    testWidgets('editing, deleting, adding and reordering are locked', (
+      tester,
+    ) async {
+      await open(tester, [wuji, post]);
+      await report(tester, running(both, 0, const Duration(minutes: 4)));
+      // The add button animates out.
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Add timer'), findsNothing);
+      expect(find.byTooltip('Settings'), findsNothing);
+
+      await tester.tap(find.text('Wuji'));
+      await tester.tap(find.byTooltip('Delete').first);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Edit timer'), findsNothing);
+
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byIcon(Icons.drag_handle).first),
+      );
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(0, 35));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      await tester.pump(const Duration(seconds: 1));
+      expect(await saved(), [wuji, post]);
+    });
+
+    testWidgets('starting a session takes away a pending Undo', (tester) async {
+      await open(tester, [wuji, post]);
+      await tester.tap(find.byTooltip('Delete').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets("another card's play button asks before replacing", (
+      tester,
+    ) async {
+      await open(tester, [wuji, post]);
+      await report(tester, running(both, 0, const Duration(minutes: 4)));
+      final play = inCard('Immortal post', find.byTooltip('Play this timer'));
+
+      await tester.tap(play);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(engine.started, isEmpty);
+
+      await tester.tap(play);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Replace'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(engine.started.single.$1.timers, [post.toSpec()]);
+    });
+
+    testWidgets('only the running one of two identical timers is current', (
+      tester,
+    ) async {
+      const five = Duration(minutes: 5);
+      final twins = [
+        PracticeTimer(id: 'x', duration: five),
+        PracticeTimer(id: 'y', duration: five),
+      ];
+      await open(tester, twins);
+      await report(
+        tester,
+        running(Sequence([twins[1].toSpec()]), 0, const Duration(minutes: 1)),
+      );
+      expect(find.text('1:00'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('1:00')).dy,
+        greaterThan(tester.getCenter(find.text('5:00')).dy),
+      );
+    });
+
+    testWidgets('shows the right time as soon as the app is visible again', (
+      tester,
+    ) async {
+      await open(tester, [wuji, post]);
+      await report(tester, running(both, 0, const Duration(minutes: 4)));
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(minutes: 1));
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(inCard('Wuji', find.text('3:00')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(inCard('Wuji', find.text('2:59')), findsOneWidget);
+    });
+
+    testWidgets('scrolls to the current card', (tester) async {
+      final many = [
+        for (var i = 1; i <= 8; i++)
+          PracticeTimer(
+            id: '$i',
+            duration: const Duration(minutes: 5),
+            customName: 'Pose $i',
+          ),
+      ];
+      final sequence = Sequence(many.map((t) => t.toSpec()));
+      await open(tester, many);
+      for (final index in [6, 1]) {
+        await report(
+          tester,
+          running(sequence, index, const Duration(minutes: 4)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        final card = tester.getRect(
+          find.ancestor(
+            of: find.text('Pose ${index + 1}'),
+            matching: find.byType(Card),
+          ),
+        );
+        final list = tester.getRect(find.byType(ReorderableListView));
+        expect(card.top, greaterThanOrEqualTo(list.top));
+        expect(card.bottom, lessThanOrEqualTo(list.bottom));
+      }
+    });
+
+    testWidgets('fits a small screen with large text', (tester) async {
+      await open(tester, [wuji, post]);
+      tester.view.physicalSize = const Size(960, 1600);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await report(tester, running(both, 0, const Duration(minutes: 4)));
+      expect(tester.takeException(), isNull);
+    });
   });
 }

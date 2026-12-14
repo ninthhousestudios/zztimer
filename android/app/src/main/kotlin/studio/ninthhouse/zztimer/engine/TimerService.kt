@@ -132,7 +132,12 @@ class TimerService : Service() {
 
         private fun formatMs(ms: Long): String {
             val total = (ms + 999) / 1000
-            return "%d:%02d".format(total / 60, total % 60)
+            val (hours, minutes, seconds) = Triple(total / 3600, total / 60 % 60, total % 60)
+            return if (hours > 0) {
+                "%d:%02d:%02d".format(hours, minutes, seconds)
+            } else {
+                "%d:%02d".format(minutes, seconds)
+            }
         }
     }
 }

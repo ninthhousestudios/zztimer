@@ -11,7 +11,7 @@ import org.json.JSONObject
  *
  * Map shape:
  *   {kind: "idle"|"running"|"paused",
- *    sequence: [{name, durationMs, soundId?}], index,
+ *    sequence: [{id, name, durationMs, soundId?}], index,
  *    currentEndsAtMs (running) | currentRemainingMs (paused)}
  * settings are not sent to Dart; it doesn't need them. Persistence adds
  * {settings: {vibrate, defaultSoundId?}}.
@@ -28,6 +28,7 @@ object Wire {
         val timers = list.map { item ->
             val map = item as? Map<*, *> ?: return null
             TimerSpec(
+                id = map["id"] as? String ?: return null,
                 name = map["name"] as? String ?: return null,
                 durationMs = (map["durationMs"] as? Number)?.toLong() ?: return null,
                 soundId = (optString(map["soundId"]) ?: return null).value,
@@ -88,7 +89,7 @@ object Wire {
     private fun activeMap(kind: String, state: SessionState.Active): Map<String, Any?> = mapOf(
         "kind" to kind,
         "sequence" to state.sequence.timers.map {
-            mapOf("name" to it.name, "durationMs" to it.durationMs, "soundId" to it.soundId)
+            mapOf("id" to it.id, "name" to it.name, "durationMs" to it.durationMs, "soundId" to it.soundId)
         },
         "index" to state.index,
     )

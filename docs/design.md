@@ -46,10 +46,11 @@ to break the pose to stop the first alarm.
 ### Running state
 
 - The current card is highlighted with its ring counting down. The header shows
-  position ("2/3") and total time left.
+  position ("2/3") and total time left. The list scrolls to each new current card.
 - Controls: **pause/resume, skip to next, stop**, on screen and as notification
-  buttons.
-- While running: editing and reordering are locked. Tapping another card's play
+  buttons. The button in the current card's ring also pauses and resumes.
+- While running: editing, adding, deleting and reordering are locked. Settings is
+  hidden too, because a session keeps the settings it started with. Tapping another card's play
   button asks whether to replace the running session.
 
 ## Timing engine: the critical part
@@ -97,6 +98,14 @@ A missed or late chime is the main way this app can fail.
 - Flutter ↔ native over a platform channel: Dart owns the sequence definition
   and UI; Kotlin owns scheduling, playback and session state. The wire format
   is pinned by `test/fixtures/engine/`, which both test suites read.
+- Each timer on the channel carries its stable `id`. Kotlin stores it and sends it
+  back in the session state, and that's how the UI finds the running card, also
+  after the app was killed and reopened. Rejected: matching on position or
+  contents, which can't tell two identical timers apart when one is played alone.
+- The session channel sends the current state only to its first listener, so the
+  app subscribes once (`SessionNotifier`) and every screen reads from that.
+- The countdown repaints only while the app is visible: the foreground service
+  keeps Dart timers alive with the screen off, which would waste battery.
 
 ### Permissions and service type
 

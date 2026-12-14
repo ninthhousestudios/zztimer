@@ -1,7 +1,10 @@
 package studio.ninthhouse.zztimer.engine
 
-/** One timer. [durationMs] > 0; enforced when decoding a [Sequence]. */
-data class TimerSpec(val name: String, val durationMs: Long, val soundId: String?)
+/**
+ * One timer. [durationMs] > 0; enforced when decoding a [Sequence]. [id] is
+ * opaque here: Dart uses it to find the timer's card again.
+ */
+data class TimerSpec(val id: String, val name: String, val durationMs: Long, val soundId: String?)
 
 /** Non-empty list of timers with positive durations. */
 @JvmInline

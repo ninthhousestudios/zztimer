@@ -16,8 +16,9 @@ Map<Object?, Object?> fixtureMap(String name) => switch (fixture(name)) {
 };
 
 final sequence = Sequence(const [
-  TimerSpec(name: 'Wuji', duration: Duration(milliseconds: 310000)),
+  TimerSpec(id: 't1', name: 'Wuji', duration: Duration(milliseconds: 310000)),
   TimerSpec(
+    id: 't2',
     name: 'Immortal post',
     duration: Duration(milliseconds: 310000),
     soundId: 'bowl',

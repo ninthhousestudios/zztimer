@@ -2,9 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zztimer/engine/session_state.dart';
 import 'package:zztimer/engine/timer_spec.dart';
+import 'package:zztimer/state/session_notifier.dart';
 import 'package:zztimer/debug/engine_test_screen.dart';
 
 import '../fake_engine.dart';
+
+SessionNotifier sessionOf(FakeEngine engine) {
+  final session = SessionNotifier(engine);
+  addTearDown(session.dispose);
+  return session;
+}
 
 void main() {
   testWidgets('preset starts the engine with the vibrate setting', (
@@ -12,7 +19,9 @@ void main() {
   ) async {
     final engine = FakeEngine();
     await tester.pumpWidget(
-      MaterialApp(home: EngineTestScreen(engine: engine)),
+      MaterialApp(
+        home: EngineTestScreen(engine: engine, session: sessionOf(engine)),
+      ),
     );
     expect(find.text('Idle'), findsOneWidget);
 
@@ -32,7 +41,9 @@ void main() {
   ) async {
     final engine = FakeEngine();
     await tester.pumpWidget(
-      MaterialApp(home: EngineTestScreen(engine: engine)),
+      MaterialApp(
+        home: EngineTestScreen(engine: engine, session: sessionOf(engine)),
+      ),
     );
     await tester.tap(find.text('nit_notify'));
     await tester.pump();
@@ -47,7 +58,9 @@ void main() {
   testWidgets('renders paused state and sends commands', (tester) async {
     final engine = FakeEngine();
     await tester.pumpWidget(
-      MaterialApp(home: EngineTestScreen(engine: engine)),
+      MaterialApp(
+        home: EngineTestScreen(engine: engine, session: sessionOf(engine)),
+      ),
     );
     engine.controller.add(
       Paused(
@@ -56,6 +69,8 @@ void main() {
         currentRemaining: const Duration(seconds: 12, milliseconds: 300),
       ),
     );
+    // One pump delivers the stream event, the next builds it.
+    await tester.pump();
     await tester.pump();
 
     expect(find.text('2/3 · Two · paused'), findsOneWidget);
